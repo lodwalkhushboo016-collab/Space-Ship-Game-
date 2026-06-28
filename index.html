@@ -1,13 +1,15 @@
-<!DOCTYPE html>
-<html lang="en">
+<html laang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <title>Space Shooter</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { background: #000; overflow: hidden; }
     canvas { display: block; }
+    #controls { position: fixed; bottom: 10px; width: 100%; display: flex; justify-content: space-between; padding: 0 20px; box-sizing: border-box; }
+    .btn { width: 70px; height: 70px; background: rgba(255,255,255,0.2); border: 2px solid white; border-radius: 50%; color: white; font-size: 16px; font-weight: bold; touch-action: manipulation; }
+    #shootBtn { background: rgba(255,0,0,0.3); }
   </style>
 </head>
 <body>
@@ -80,6 +82,12 @@
   var shakeTimer    = 0;           // frames of screen shake remaining
   var bossPulse     = 0;           // oscillating value for boss red glow
   var frameCount    = 0;           // global frame counter for animations
+
+  // ── Red Square Enemies ─────────────────────────────────────────────────────
+  var enemies       = [];          // red square enemies
+  var enemyTimer    = 0;           // spawn timer
+  const ENEMY_SPAWN_INTERVAL = 90; // 90 frames = ~1.5 sec at 60fps
+  const ENEMY_SIZE  = 20;
 
   // ── Ship ───────────────────────────────────────────────────────────────────
   const ship = { hw: 20, h: 35, speed: 6, color: '#00ffff', x: 0, y: 0 };
@@ -299,6 +307,8 @@
     shakeTimer    = 0;
     bossPulse     = 0;
     frameCount    = 0;
+    enemies       = [];
+    enemyTimer    = 0;
   }
 
   // Start loop immediately so the start screen is visible right away
@@ -451,6 +461,14 @@
       ctx.fill();
       ctx.stroke();
       ctx.restore();
+    }
+  }
+
+  function drawEnemies() {
+    for (var i = 0; i < enemies.length; i++) {
+      var e = enemies[i];
+      ctx.fillStyle = '#ff0000';
+      ctx.fillRect(e.x - ENEMY_SIZE / 2, e.y - ENEMY_SIZE / 2, ENEMY_SIZE, ENEMY_SIZE);
     }
   }
 
@@ -1030,6 +1048,58 @@
         }
       }
     }
+
+    // ── Red Square Enemy spawn & movement ──────────────────────────────────
+    enemyTimer++;
+    if (enemyTimer >= ENEMY_SPAWN_INTERVAL) {
+      enemyTimer = 0;
+      enemies.push({
+        x: Math.random() * canvas.width,
+        y: -ENEMY_SIZE,
+        vy: 2
+      });
+    }
+
+    for (var ei = enemies.length - 1; ei >= 0; ei--) {
+      enemies[ei].y += enemies[ei].vy;
+
+      // Remove if off-screen
+      if (enemies[ei].y - ENEMY_SIZE / 2 > canvas.height) {
+        enemies.splice(ei, 1);
+        continue;
+      }
+
+      // Check bullet collision
+      for (var bj = bullets.length - 1; bj >= 0; bj--) {
+        var enemy = enemies[ei];
+        var bullet = bullets[bj];
+        if (enemy && bullet &&
+            bullet.x >= enemy.x - ENEMY_SIZE / 2 &&
+            bullet.x <= enemy.x + ENEMY_SIZE / 2 &&
+            bullet.y >= enemy.y - ENEMY_SIZE / 2 &&
+            bullet.y <= enemy.y + ENEMY_SIZE / 2) {
+          // Hit! Remove both and play sound
+          enemies.splice(ei, 1);
+          bullets.splice(bj, 1);
+          var shootSound = new Audio('https://www.soundjay.com/mechanical/sounds/laser-1.mp3');
+          shootSound.volume = 0.3;
+          shootSound.play();
+          break;
+        }
+      }
+
+      // Check ship collision
+      if (enemies[ei]) {
+        var ex = enemies[ei].x;
+        var ey = enemies[ei].y;
+        // Check if enemy rectangle overlaps ship triangle
+        if (ex >= ship.x - ship.hw && ex <= ship.x + ship.hw &&
+            ey >= ship.y - ship.h && ey <= ship.y) {
+          alert('GAME OVER');
+          location.reload();
+        }
+      }
+    }
   }
 
   // ── Game Loop ──────────────────────────────────────────────────────────────
@@ -1065,6 +1135,7 @@
       drawBullets();
       drawBossBullets();
       drawAsteroids();
+      drawEnemies();
       drawBoss();
 
       if (!gameOver) drawShip();
@@ -1082,6 +1153,27 @@
   }
 
   loop();
+
+  // ── Mobile Touch Controls ──────────────────────────────────────────────────
+  const leftBtn = document.getElementById('leftBtn');
+  const rightBtn = document.getElementById('rightBtn');
+  const shootBtn = document.getElementById('shootBtn');
+
+  leftBtn.ontouchstart = () => keys['ArrowLeft'] = true;
+  leftBtn.ontouchend = () => keys['ArrowLeft'] = false;
+
+  rightBtn.ontouchstart = () => keys['ArrowRight'] = true;
+  rightBtn.ontouchend = () => keys['ArrowRight'] = false;
+
+  shootBtn.ontouchstart = () => {
+    const event = new KeyboardEvent('keydown', { key: ' ' });
+    document.dispatchEvent(event);
+  };
 </script>
+<div id="controls">
+  <button class="btn" id="leftBtn">LEFT</button>
+  <button class="btn" id="shootBtn">SHOOT</button>
+  <button class="btn" id="rightBtn">RIGHT</button>
+</div>
 </body>
 </html>
